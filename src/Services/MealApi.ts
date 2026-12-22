@@ -1,3 +1,4 @@
+
 import axios from "axios";
 
 import type {
@@ -11,13 +12,37 @@ import type {
 
 const BASE_URL = "https://www.themealdb.com/api/json/v1/1";
 
-// Get initial 5 recipes
+// Get initial recipes
 export const getInitialRecipes = async (): Promise<Meal[]> => {
-  const response = await axios.get<MealResponse>(
-    `${BASE_URL}/search.php?s=chicken`
+  const searchTerms = [
+    "chicken",
+    "beef",
+    "pasta",
+    "salmon",
+    "rice",
+    "soup",
+    "cake",
+    "biryani",
+  ];
+
+  const results = await Promise.all(
+    searchTerms.map(async (term) => {
+      const response = await axios.get<MealResponse>(
+        `${BASE_URL}/search.php?s=${encodeURIComponent(term)}`
+      );
+
+      return response.data.meals || [];
+    })
   );
 
-  return (response.data.meals || []).slice(0, 5);
+  // Remove duplicate recipes
+  const uniqueMeals = new Map<string, Meal>();
+
+  results.flat().forEach((meal) => {
+    uniqueMeals.set(meal.idMeal, meal);
+  });
+
+  return Array.from(uniqueMeals.values());
 };
 
 // Search recipes by name
@@ -77,12 +102,40 @@ export const filterByIngredient = async (
 export const filterByArea = async (
   area: string
 ): Promise<Meal[]> => {
+  if (area.trim().toLowerCase() === "indian") {
+    const indianDishes = [
+      "biryani",
+      "butter chicken",
+      "tandoori chicken",
+      "chicken curry",
+      "naan",
+      "dal",
+    ];
+
+    const results = await Promise.all(
+      indianDishes.map(async (dish) => {
+        const response = await axios.get<MealResponse>(
+          `${BASE_URL}/search.php?s=${encodeURIComponent(dish)}`
+        );
+
+        return response.data.meals || [];
+      })
+    );
+
+    const uniqueMeals = new Map<string, Meal>();
+
+    results.flat().forEach((meal) => {
+      if (meal.strArea === "India") {
+        uniqueMeals.set(meal.idMeal, meal);
+      }
+    });
+
+    return Array.from(uniqueMeals.values());
+  }
+
   const response = await axios.get<MealResponse>(
     `${BASE_URL}/filter.php?a=${encodeURIComponent(area.trim())}`
   );
-
-  console.log("Selected Area:", area);
-  console.log("API Response:", response.data);
 
   return response.data.meals || [];
 };

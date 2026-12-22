@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   ChefHat,
@@ -34,6 +33,10 @@ function Home() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const recipesPerPage = 8;
 
   // Load initial data
   useEffect(() => {
@@ -73,6 +76,7 @@ function Home() {
     try {
       setLoading(true);
       setError("");
+      setCurrentPage(1);
 
       const requests: Promise<Meal[]>[] = [];
 
@@ -115,9 +119,6 @@ function Home() {
         );
       }
 
-      // Display first 5 recipes
-      const displayRecipes = filteredRecipes.slice(0, 5);
-
       console.log("Active Filters:", {
         query,
         category,
@@ -126,9 +127,9 @@ function Home() {
       });
 
       console.log("Total Results:", filteredRecipes.length);
-      console.log("Recipes being displayed:", displayRecipes.length);
 
-      setRecipes(displayRecipes);
+      // Display all matching recipes
+      setRecipes(filteredRecipes);
 
     } catch (err) {
       console.error("Filter Error:", err);
@@ -193,6 +194,7 @@ function Home() {
     setSelectedCategory("");
     setIngredient("");
     setSelectedArea("");
+    setCurrentPage(1);
 
     try {
       setLoading(true);
@@ -214,6 +216,23 @@ function Home() {
     new Map(
       areas.map((area) => [area.strArea, area])
     ).values()
+  );
+
+  // Pagination calculations
+  const totalPages = Math.ceil(
+    recipes.length / recipesPerPage
+  );
+
+  const startIndex = (currentPage - 1) * recipesPerPage;
+
+  const paginatedRecipes = recipes.slice(
+    startIndex,
+    startIndex + recipesPerPage
+  );
+
+  const pageNumbers = Array.from(
+    { length: totalPages },
+    (_, index) => index + 1
   );
 
   return (
@@ -381,17 +400,61 @@ function Home() {
         ) : (
           <>
             <p className="text-gray-500 mb-6">
-              Showing {recipes.length} recipes
+              Showing {startIndex + 1} -{" "}
+              {Math.min(startIndex + recipesPerPage, recipes.length)}{" "}
+              of {recipes.length} recipes
             </p>
 
+            {/* Recipe Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-7">
-              {recipes.map((recipe) => (
+              {paginatedRecipes.map((recipe) => (
                 <RecipeCard
                   key={recipe.idMeal}
                   recipe={recipe}
                 />
               ))}
             </div>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex flex-wrap justify-center items-center gap-2 mt-12">
+
+                <button
+                  onClick={() =>
+                    setCurrentPage((prev) => prev - 1)
+                  }
+                  disabled={currentPage === 1}
+                  className="px-4 py-2 rounded-lg border border-orange-400 text-orange-600 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-orange-100"
+                >
+                  Previous
+                </button>
+
+                {pageNumbers.map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`px-4 py-2 rounded-lg border ${
+                      currentPage === page
+                        ? "bg-orange-500 text-white border-orange-500"
+                        : "border-orange-400 text-orange-600 hover:bg-orange-100"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+
+                <button
+                  onClick={() =>
+                    setCurrentPage((prev) => prev + 1)
+                  }
+                  disabled={currentPage === totalPages}
+                  className="px-4 py-2 rounded-lg border border-orange-400 text-orange-600 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-orange-100"
+                >
+                  Next
+                </button>
+
+              </div>
+            )}
           </>
         )}
 
